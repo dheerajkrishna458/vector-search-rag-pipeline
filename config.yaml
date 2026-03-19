@@ -1,0 +1,66 @@
+# Pipeline Configuration
+pipeline:
+  name: "enterprise-document-intelligence"
+  version: "1.0.0"
+
+# Document Ingestion
+ingestion:
+  source_directory: "sample_docs"
+  supported_extensions: [".txt", ".md", ".pdf", ".html"]
+  chunk_size: 512
+  chunk_overlap: 50
+  encoding_model: "all-MiniLM-L6-v2"  # sentence-transformers model
+
+# Vector Store (ChromaDB — local substitute for Pinecone)
+vector_store:
+  provider: "chromadb"
+  collection_name: "enterprise_docs"
+  persist_directory: "./chroma_db"
+  distance_metric: "cosine"
+
+# Retrieval Settings
+retrieval:
+  top_k: 5
+  score_threshold: 0.7
+  metadata_filters:
+    - "source"
+    - "doc_type"
+    - "department"
+    - "last_updated"
+
+# RAG Chain Configuration
+rag:
+  temperature: 0.1
+  max_tokens: 1024
+  system_prompt: |
+    You are an enterprise AI assistant. Answer questions using ONLY the context
+    provided from the retrieved documents. If the context does not contain the
+    answer, say "I don't have enough information to answer that."
+    Always cite the source document name in your response.
+
+# Data Quality Validation (Great Expectations)
+validation:
+  enabled: true
+  expectations:
+    - column: "text"
+      type: "expect_column_values_to_not_be_null"
+    - column: "text"
+      type: "expect_column_value_lengths_to_be_between"
+      min_value: 10
+      max_value: 10000
+    - column: "source"
+      type: "expect_column_values_to_not_be_null"
+
+# API Configuration
+api:
+  host: "0.0.0.0"
+  port: 8001
+  title: "Vector Search & RAG Pipeline API"
+
+# Airflow DAG Configuration
+airflow:
+  dag_id: "document_reingestion"
+  schedule_interval: "@daily"
+  start_date: "2024-01-01"
+  retries: 2
+  retry_delay_minutes: 5
